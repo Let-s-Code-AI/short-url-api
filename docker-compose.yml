@@ -1,0 +1,81 @@
+name: short-url
+
+services:
+  api:
+    build: .
+    image: short-url-api:dev
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    environment:
+      SHORT_URL_DB_PATH: /data/links.db
+      SHORT_URL_CODE_LENGTH: ${SHORT_URL_CODE_LENGTH:-4}
+      SHORT_URL_REDIRECT_STATUS: ${SHORT_URL_REDIRECT_STATUS:-307}
+    volumes:
+      - api-data:/data
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:3.7.11
+    command: -config.file=/etc/loki/config.yaml
+    volumes:
+      - ./monitoring/loki.yaml:/etc/loki/config.yaml:ro
+      - loki-data:/loki
+    restart: unless-stopped
+
+  alloy:
+    image: grafana/alloy:v1.22.0
+    command: run --storage.path=/var/lib/alloy/data /etc/alloy/config.alloy
+    volumes:
+      - ./monitoring/config.alloy:/etc/alloy/config.alloy:ro
+      - alloy-data:/var/lib/alloy/data
+      # odczyt logów kontenerów; dostęp do socketu = pełny dostęp do API Dockera (tylko dev)
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - loki
+    restart: unless-stopped
+
+  # jednorazowy test po starcie: curl do API i sprawdzenie, że wpis dotarł do logów w Loki
+  smoke:
+    image: curlimages/curl:8.17.0
+    entrypoint: ["sh", "/smoke.sh"]
+    volumes:
+      - ./monitoring/smoke.sh:/smoke.sh:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      loki:
+        condition: service_started
+      alloy:
+        condition: service_started
+      grafana:
+        condition: service_healthy
+    restart: "no"
+
+  grafana:
+    image: grafana/grafana:13.3.2
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana-dashboards:ro
+      - grafana-data:/var/lib/grafana
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 10s
+      timeout: 3s
+      start_period: 60s
+      start_interval: 2s
+    depends_on:
+      - loki
+    restart: unless-stopped
+
+volumes:
+  api-data:
+  loki-data:
+  alloy-data:
+  grafana-data:

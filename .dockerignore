@@ -1,0 +1,6 @@
+*
+!pyproject.toml
+!uv.lock
+!main.py
+!config.py
+!db.py

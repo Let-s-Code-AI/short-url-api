@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.db
+*.db-journal
+.env
+coverage.xml
+.coverage
+.claude/settings.local.json
+.DS_Store

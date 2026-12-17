@@ -1,0 +1,56 @@
+// Zbiera logi kontenerów tego projektu compose i wysyła je do Loki.
+discovery.docker "containers" {
+  host = "unix:///var/run/docker.sock"
+
+  filter {
+    name   = "label"
+    values = ["com.docker.compose.project=short-url"]
+  }
+}
+
+discovery.relabel "containers" {
+  targets = discovery.docker.containers.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service"
+  }
+}
+
+loki.source.docker "containers" {
+  host       = "unix:///var/run/docker.sock"
+  targets    = discovery.relabel.containers.output
+  forward_to = [loki.process.logs.receiver]
+}
+
+loki.process "logs" {
+  forward_to = [loki.write.default.receiver]
+
+  stage.match {
+    selector = "{service=\"api\"}"
+
+    // żądania healthchecka tylko zaśmiecałyby logi
+    stage.drop {
+      expression = "127\\.0\\.0\\.1:\\d+ - \"GET /ready "
+    }
+
+    // traceback trafia do jednego wpisu razem z linią ERROR
+    stage.multiline {
+      firstline = "^(DEBUG|INFO|WARNING|ERROR|CRITICAL):"
+    }
+
+    stage.regex {
+      expression = "^(?P<level>DEBUG|INFO|WARNING|ERROR|CRITICAL):"
+    }
+
+    stage.labels {
+      values = { level = "" }
+    }
+  }
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
