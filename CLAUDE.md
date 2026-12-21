@@ -19,6 +19,7 @@ Małe API do skracania linków. Zależności zarządza `uv` (wersje są w `uv.lo
 - Ruff: linia do 100 znaków, reguły `E, F, I, UP, B, SIM`. Nie wyłączaj reguł przez `noqa`, dopóki da się poprawić kod.
 - Zależności dodawaj przez `uv add` (`--dev` dla narzędzi), nie przez `pip install`. Nie edytuj `uv.lock` ręcznie.
 - Nie czytaj pliku `.env` i nie wypisuj jego zawartości. Plików `*.db` nie commituj.
+- Commity piszesz w konwencji Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `chore:`, `refactor:`, opcjonalnie z zakresem, np. `feat(frontend):`). Nie podpisuj commitów (bez `Co-Authored-By` i stopek o Claude).
 
 ## Sposób pracy
 
@@ -38,6 +39,7 @@ uv run ruff format . && uv run ruff check --fix .  # naprawa formatowania i pros
 uv run pytest tests/test_main.py                 # jeden plik
 uv run pytest tests/test_main.py::test_create_and_redirect   # jeden test
 uv run uvicorn main:app --reload                 # lokalny serwer (/docs = Swagger)
+cd frontend && npm test                          # testy frontendu (Vitest); `npm run build` robi typecheck + build
 ```
 
 ## Architektura
@@ -51,6 +53,11 @@ uv run uvicorn main:app --reload                 # lokalny serwer (/docs = Swagg
   wymaga świadomej decyzji, bo `CREATE TABLE IF NOT EXISTS` nie zmieni istniejącej bazy.
 - Testy w `tests/`: `conftest.py` (fixtures `db_path` i `client` na tymczasowej bazie), `test_main.py`, `test_config.py`.
   `TestClient` musi działać w `with`, bo wtedy startuje `lifespan` i powstaje tabela.
+
+- `frontend/`: osobna aplikacja Vite + TypeScript (bez frameworka, własny `package.json`). `src/api.ts` (klient API),
+  `src/storage.ts` (historia w `localStorage`, bo API nie ma listy linków), `src/main.ts` (DOM). Dev serwer proxy'uje
+  `/links` i `/r` do API (`vite.config.ts`), więc nie ma CORS. Dane użytkownika wstawiaj przez `textContent`, nigdy `innerHTML`.
+  Hooki, `check.py` i CI nie obejmują frontendu (sprawdzaj ręcznie `npm test` i `npm run build`).
 
 ## Automatyzacja w `.claude/`
 

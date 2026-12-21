@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Skracacz linków</title>
+  </head>
+  <body>
+    <main class="app">
+      <header>
+        <h1>Skracacz linków</h1>
+        <p class="muted">Wklej adres, a dostaniesz krótki link.</p>
+      </header>
+
+      <form id="create-form" class="card" novalidate>
+        <label for="url-input">Adres do skrócenia</label>
+        <div class="row">
+          <input
+            id="url-input"
+            name="url"
+            type="url"
+            placeholder="https://example.com/bardzo/dlugi/adres"
+            autocomplete="off"
+            required
+          />
+          <button type="submit" id="create-button">Skróć</button>
+        </div>
+        <p id="create-error" class="error" role="alert" hidden></p>
+        <div id="create-result" class="result" hidden></div>
+      </form>
+
+      <section class="card">
+        <div class="section-head">
+          <h2>Ostatnie linki</h2>
+          <button type="button" id="refresh-all" class="secondary">Odśwież statystyki</button>
+        </div>
+        <p id="history-empty" class="muted">Brak linków. Skróć pierwszy powyżej.</p>
+        <ul id="history" class="history"></ul>
+      </section>
+
+      <form id="stats-form" class="card" novalidate>
+        <label for="code-input">Statystyki dla kodu</label>
+        <div class="row">
+          <input
+            id="code-input"
+            name="code"
+            type="text"
+            placeholder="np. a1b2"
+            autocomplete="off"
+            spellcheck="false"
+            required
+          />
+          <button type="submit" class="secondary">Sprawdź</button>
+        </div>
+        <p id="stats-error" class="error" role="alert" hidden></p>
+        <p id="stats-result" class="result" hidden></p>
+      </form>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
