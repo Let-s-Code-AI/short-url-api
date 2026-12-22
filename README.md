@@ -31,6 +31,17 @@ Zbudowany `frontend/dist` to statyczne pliki. Na produkcji serwuj je razem z API
 uv run python check.py   # ruff check + ruff format --check + pytest (pokrycie >= 90%)
 ```
 
+## Skany bezpieczeństwa (Trivy)
+
+Workflow `security.yaml` skanuje obraz API i repo przy PR-ach, pushach do `main` i raz w tygodniu.
+Blokuje przy lukach HIGH/CRITICAL, dla których jest poprawka. Lokalnie (wymaga `trivy`):
+
+```bash
+docker build --pull -t short-url-api:scan .
+trivy image --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 short-url-api:scan
+trivy fs --scanners vuln,misconfig,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 .
+```
+
 ## Docker + monitoring (Loki, Alloy, Grafana)
 
 ```bash

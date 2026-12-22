@@ -10,7 +10,9 @@ COPY pyproject.toml uv.lock ./
 RUN UV_COMPILE_BYTECODE=1 UV_PYTHON_DOWNLOADS=never uv sync --locked --no-dev
 
 FROM python:3.13-slim
-RUN useradd --system --uid 10001 app && install -d -o app -g app /data
+# pip nie jest potrzebny w runtime, a jego wbudowane biblioteki (urllib3, msgpack) mają własne CVE
+RUN python -m pip uninstall -y --root-user-action=ignore pip \
+    && useradd --system --uid 10001 app && install -d -o app -g app /data
 WORKDIR /app
 COPY --from=build /app/.venv .venv
 COPY main.py config.py db.py ./

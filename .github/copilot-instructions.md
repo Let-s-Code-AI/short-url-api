@@ -63,5 +63,8 @@ cd frontend && npm test                          # testy frontendu (Vitest); `np
   `api-reviewer` (`agents/api-reviewer.agent.md`, tylko odczyt).
 - Pozwolenia na komendy terminala (`chat.tools.terminal.autoApprove`) są w ustawieniach VS Code, a nie w repo-hookach.
 - CI: `.github/workflows/ci.yaml` uruchamia `check.py` przy PR-ach i pushach do `main`.
+- Skany Trivy: `.github/workflows/security.yaml` (PR, push do `main`, co tydzień) buduje i skanuje obraz API oraz repo
+  (zależności, Dockerfile, sekrety). Blokują luki HIGH/CRITICAL z dostępną poprawką; pełny raport obrazu trafia do zakładki Security.
+  Najpierw aktualizuj zależność lub obraz bazowy; wyjątek w `.trivyignore` tylko z komentarzem, dlaczego.
 - Wersja dla Claude Code jest w `CLAUDE.md` i `.claude/`. Przy zmianie zasad aktualizuj ją razem z tym plikiem,
   z `instructions/python.instructions.md` i z `agents/api-reviewer.agent.md`.

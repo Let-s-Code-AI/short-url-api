@@ -81,5 +81,8 @@ cd frontend && npm test                          # testy frontendu (Vitest); `np
   uruchamia `uv run pytest <plik> --no-cov` (dla `conftest.py` całe `tests/`) i przy błędzie zwraca wynik przez `additionalContext`.
 - `/api-review` uruchamia `check.py`, bierze `git diff` i przekazuje oba subagentowi `api-reviewer` (tylko odczyt).
 - CI: `.github/workflows/ci.yaml` uruchamia `check.py` przy PR-ach i pushach do `main`.
+- Skany Trivy: `.github/workflows/security.yaml` (PR, push do `main`, co tydzień) buduje i skanuje obraz API oraz repo
+  (zależności, Dockerfile, sekrety). Blokują luki HIGH/CRITICAL z dostępną poprawką; pełny raport obrazu trafia do zakładki Security.
+  Najpierw aktualizuj zależność lub obraz bazowy; wyjątek w `.trivyignore` tylko z komentarzem, dlaczego.
 - Wersja dla Copilota jest w `.github/` (instrukcje, hooki, agent, skill). Przy zmianie zasad aktualizuj ją razem z tym plikiem
   i z `.claude/agents/api-reviewer.md`.
