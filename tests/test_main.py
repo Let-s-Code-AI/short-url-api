@@ -42,6 +42,46 @@ def test_link_is_persisted_in_sqlite(client, db_path):
     assert row == ("https://example.com/", 0)
 
 
+def test_delete_returns_204_without_body(client):
+    code = client.post("/links", json={"url": "https://example.com/"}).json()["code"]
+    r = client.delete(f"/links/{code}")
+    assert r.status_code == 204
+    assert r.content == b""
+
+
+def test_delete_removes_only_that_link(client, db_path):
+    code = client.post("/links", json={"url": "https://example.com/1"}).json()["code"]
+    other = client.post("/links", json={"url": "https://example.com/2"}).json()["code"]
+    client.delete(f"/links/{code}")
+    with closing(sqlite3.connect(db_path)) as conn:
+        rows = conn.execute("SELECT code FROM links").fetchall()
+    assert rows == [(other,)]
+
+
+def test_redirect_after_delete_returns_404(client):
+    code = client.post("/links", json={"url": "https://example.com/"}).json()["code"]
+    client.delete(f"/links/{code}")
+    assert client.get(f"/r/{code}", follow_redirects=False).status_code == 404
+
+
+def test_stats_after_delete_returns_404(client):
+    code = client.post("/links", json={"url": "https://example.com/"}).json()["code"]
+    client.delete(f"/links/{code}")
+    assert client.get(f"/links/{code}/stats").status_code == 404
+
+
+def test_delete_unknown_code_returns_404(client):
+    r = client.delete("/links/nope")
+    assert r.status_code == 404
+    assert r.json() == {"detail": "Nie ma takiego kodu"}
+
+
+def test_delete_same_code_twice_returns_404_second_time(client):
+    code = client.post("/links", json={"url": "https://example.com/"}).json()["code"]
+    assert client.delete(f"/links/{code}").status_code == 204
+    assert client.delete(f"/links/{code}").status_code == 404
+
+
 def test_code_collision_is_retried(client, monkeypatch):
     codes = iter(["aaaa", "aaaa", "bbbb"])
     monkeypatch.setattr(main, "generate_code", lambda length: next(codes))
