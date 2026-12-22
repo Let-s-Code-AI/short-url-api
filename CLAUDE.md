@@ -67,7 +67,18 @@ cd frontend && npm test                          # testy frontendu (Vitest); `np
 - Hooki: `guard-api.sh` (PreToolUse) blokuje `pip install`/`uv pip` oraz odczyt `.env` przez powłokę. Dopasowuje tekst
   całego polecenia, więc daje fałszywe alarmy, gdy takie słowa są w treści heredoca. `py-check.sh` (PostToolUse) robi
   `ruff format` + `ruff check` po edycji `.py` (wymaga `jq` i `uv`).
+- `force-push-guard.sh` (PreToolUse, Bash) blokuje `git push --force` i `-f`, przepuszcza `--force-with-lease`. To zabezpieczenie
+  przed pomyłką, nie pełna ochrona: nie łapie m.in. `git -C . push --force`, `git push origin +main` i `-uf`, a bez `jq` nie działa.
+- `pytest-check.sh` (PostToolUse, Edit|Write) po edycji `tests/*.py` uruchamia pytest na tym pliku z `--no-cov` (próg pokrycia
+  dotyczy całego projektu). Wynik nieudanych testów trafia do agenta przez `additionalContext`. Bez `jq` lub `uv` nic nie robi.
 - `/api-review` uruchamia `check.py`, bierze `git diff` i przekazuje oba subagentowi `api-reviewer` (tylko odczyt).
+- `/commit-msg` proponuje komunikat commita na podstawie `git diff --staged`. Nie robi commita i uruchamia go tylko użytkownik.
+- Subagenci (`.claude/agents/`), wszyscy tylko do odczytu:
+  - `api-reviewer`: recenzja zmian w API przed commitem (przez `/api-review`).
+  - `reviewer`: przegląd gałęzi, PR-a lub plików w całym repo. Nie ma Basha, więc przekaż mu diff albo listę plików.
+  - `feature-planner`: plan przed implementacją (pliki, sposób, przypadki brzegowe, testy).
+  - `docker-docs`: odpowiedzi o Dockerze z `docs.docker.com`, ze źródłem. Wymaga serwera MCP o nazwie `playwright`,
+    którego repo nie konfiguruje.
 - CI: `.github/workflows/ci.yaml` uruchamia `check.py` przy PR-ach i pushach do `main`.
 - Wersja dla Copilota jest w `.github/` (instrukcje, hooki, agent, skill). Przy zmianie zasad aktualizuj ją razem z tym plikiem
   i z `.claude/agents/api-reviewer.md`.
