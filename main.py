@@ -6,7 +6,7 @@ import time
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, HttpUrl
 
 from config import Settings, get_settings
@@ -26,6 +26,13 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Skracacz linków", lifespan=lifespan)
+
+
+# get_db otwiera połączenie zanim wykona się endpoint, więc błąd bazy trzeba złapać globalnie
+@app.exception_handler(sqlite3.OperationalError)
+def database_unavailable(request: Request, exc: sqlite3.OperationalError) -> JSONResponse:
+    logger.error("Baza niedostępna: %s", exc)
+    return JSONResponse(status_code=503, content={"detail": "Baza niedostępna"})
 
 
 @app.middleware("http")

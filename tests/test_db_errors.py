@@ -24,3 +24,4 @@ def unopenable_db(client, tmp_path, monkeypatch):
 def test_endpoints_return_503_when_db_cannot_be_opened(unopenable_db, method, path, kwargs):
     r = getattr(unopenable_db, method)(path, **kwargs)
     assert r.status_code == 503
+    assert r.json() == {"detail": "Baza niedostępna"}
