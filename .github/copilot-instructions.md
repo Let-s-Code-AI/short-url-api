@@ -15,6 +15,7 @@ Zasady dotyczące samego kodu Pythona (Pydantic, SQL, ustawienia, testy, Ruff) s
 - Nie obniżaj progu pokrycia (`--cov-fail-under=90`) i nie wyłączaj reguł Ruff przez `noqa`, żeby kontrole „przeszły”.
 - Nie uruchamiaj serwera (`uvicorn`) w tle i nie zostawiaj go działającego. Do weryfikacji endpointów służy `TestClient` w testach.
 - Hook blokuje `pip install`, `uv pip` i odczyt `.env` przez powłokę, więc nie próbuj tego obchodzić.
+- Nie wykonuj `git push --force` ani `git reset --hard`. Claude Code ma hook `guard-git.sh`, który je blokuje.
 
 ## Sposób pracy
 
