@@ -15,7 +15,7 @@ RUN python -m pip uninstall -y --root-user-action=ignore pip \
     && useradd --system --uid 10001 app && install -d -o app -g app /data
 WORKDIR /app
 COPY --from=build /app/.venv .venv
-COPY main.py config.py db.py ./
+COPY main.py config.py db.py auth.py ./
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     SHORT_URL_DB_PATH=/data/links.db

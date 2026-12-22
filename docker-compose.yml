@@ -10,6 +10,8 @@ services:
       SHORT_URL_DB_PATH: /data/links.db
       SHORT_URL_CODE_LENGTH: ${SHORT_URL_CODE_LENGTH:-4}
       SHORT_URL_REDIRECT_STATUS: ${SHORT_URL_REDIRECT_STATUS:-307}
+      # stos dev działa po HTTP na 127.0.0.1; za HTTPS ustaw true
+      SHORT_URL_COOKIE_SECURE: ${SHORT_URL_COOKIE_SECURE:-false}
     volumes:
       - api-data:/data
     restart: unless-stopped

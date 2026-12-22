@@ -6,9 +6,13 @@ import time
 from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse, RedirectResponse
 from pydantic import BaseModel, HttpUrl
 
+import auth
+from auth import UserOut, get_current_user
 from config import Settings, get_settings
 from db import get_db, init_db
 
@@ -26,6 +30,16 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(title="Skracacz linków", lifespan=lifespan)
+app.include_router(auth.router)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, exc: RequestValidationError):
+    # domyślna odpowiedź 422 odsyła dane wejściowe, a w /auth/* byłoby w nich hasło
+    if not request.url.path.startswith("/auth/"):
+        return await request_validation_exception_handler(request, exc)
+    errors = [{k: e[k] for k in ("type", "loc", "msg")} for e in exc.errors()]
+    return JSONResponse({"detail": errors}, status_code=422)
 
 
 @app.middleware("http")
@@ -83,12 +97,15 @@ def create_link(
     payload: LinkIn,
     db: sqlite3.Connection = Depends(get_db),
     settings: Settings = Depends(get_settings),
+    user: UserOut = Depends(get_current_user),
 ) -> LinkOut:
     url = str(payload.url)
     for _ in range(MAX_CODE_ATTEMPTS):
         code = generate_code(settings.code_length)
         try:
-            db.execute("INSERT INTO links (code, url) VALUES (?, ?)", (code, url))
+            db.execute(
+                "INSERT INTO links (code, url, owner_id) VALUES (?, ?, ?)", (code, url, user.id)
+            )
             db.commit()
         except sqlite3.IntegrityError:  # kolizja kodu - losujemy ponownie
             continue
@@ -112,16 +129,26 @@ def redirect(
 
 
 @app.get("/links/{code}/stats", response_model=LinkStats)
-def stats(code: str, db: sqlite3.Connection = Depends(get_db)) -> LinkStats:
-    row = db.execute("SELECT code, url, clicks FROM links WHERE code = ?", (code,)).fetchone()
-    if row is None:
+def stats(
+    code: str,
+    db: sqlite3.Connection = Depends(get_db),
+    user: UserOut = Depends(get_current_user),
+) -> LinkStats:
+    row = db.execute(
+        "SELECT code, url, clicks FROM links WHERE code = ? AND owner_id = ?", (code, user.id)
+    ).fetchone()
+    if row is None:  # cudzy link wygląda tak samo jak brak linku
         raise HTTPException(status_code=404, detail="Nie ma takiego kodu")
     return LinkStats(**dict(row))
 
 
 @app.delete("/links/{code}", status_code=204)
-def delete_link(code: str, db: sqlite3.Connection = Depends(get_db)) -> None:
-    cursor = db.execute("DELETE FROM links WHERE code = ?", (code,))
+def delete_link(
+    code: str,
+    db: sqlite3.Connection = Depends(get_db),
+    user: UserOut = Depends(get_current_user),
+) -> None:
+    cursor = db.execute("DELETE FROM links WHERE code = ? AND owner_id = ?", (code, user.id))
     db.commit()
     if cursor.rowcount == 0:
         raise HTTPException(status_code=404, detail="Nie ma takiego kodu")
