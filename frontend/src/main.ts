@@ -1,5 +1,15 @@
 import "./style.css";
-import { ApiError, absoluteShortUrl, createLink, getStats } from "./api";
+import {
+  ApiError,
+  type User,
+  absoluteShortUrl,
+  createLink,
+  getMe,
+  getStats,
+  login,
+  logout,
+  register,
+} from "./api";
 import { type StoredLink, addToHistory, loadHistory, saveHistory } from "./storage";
 
 function $<T extends HTMLElement>(id: string): T {
@@ -21,7 +31,19 @@ const codeInput = $<HTMLInputElement>("code-input");
 const statsError = $("stats-error");
 const statsResult = $("stats-result");
 
-let history = loadHistory();
+const sessionError = $("session-error");
+const authForm = $<HTMLFormElement>("auth-form");
+const emailInput = $<HTMLInputElement>("email-input");
+const passwordInput = $<HTMLInputElement>("password-input");
+const loginButton = $<HTMLButtonElement>("login-button");
+const registerButton = $<HTMLButtonElement>("register-button");
+const authError = $("auth-error");
+const appView = $("app-view");
+const userEmail = $("user-email");
+const logoutButton = $<HTMLButtonElement>("logout-button");
+
+let user: User | null = null;
+let history: StoredLink[] = [];
 
 function showError(node: HTMLElement, message: string): void {
   node.textContent = message;
@@ -98,9 +120,77 @@ function renderHistory(): void {
 }
 
 function persist(): void {
-  saveHistory(history);
+  if (user) saveHistory(user.id, history);
   renderHistory();
 }
+
+// Przełącza widok i czyści wszystko, co zostało po poprzednim użytkowniku.
+function setUser(next: User | null): void {
+  user = next;
+  history = next ? loadHistory(next.id) : [];
+  authForm.hidden = next !== null;
+  appView.hidden = next === null;
+  userEmail.textContent = next?.email ?? "";
+  createForm.reset();
+  statsForm.reset();
+  passwordInput.value = "";
+  for (const node of [sessionError, authError, createError, createResult, statsError, statsResult]) {
+    clear(node);
+  }
+  renderHistory();
+}
+
+// 401 oznacza, że sesja wygasła: wracamy do logowania zamiast pokazywać błąd przy formularzu.
+function handleError(node: HTMLElement, err: unknown): void {
+  if (err instanceof ApiError && err.status === 401) {
+    setUser(null);
+    showError(authError, "Sesja wygasła. Zaloguj się ponownie.");
+  } else {
+    showError(node, messageOf(err));
+  }
+}
+
+async function authenticate(createAccount: boolean): Promise<void> {
+  clear(sessionError);
+  clear(authError);
+  const email = emailInput.value.trim();
+  const password = passwordInput.value;
+  if (!email || !password) {
+    showError(authError, "Wpisz e-mail i hasło.");
+    return;
+  }
+
+  loginButton.disabled = registerButton.disabled = true;
+  try {
+    if (createAccount) await register(email, password);
+    setUser(await login(email, password));
+    authForm.reset();
+  } catch (err) {
+    showError(authError, messageOf(err));
+  } finally {
+    loginButton.disabled = registerButton.disabled = false;
+  }
+}
+
+authForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  void authenticate(false);
+});
+
+registerButton.addEventListener("click", () => {
+  void authenticate(true);
+});
+
+logoutButton.addEventListener("click", async () => {
+  clear(sessionError);
+  try {
+    await logout();
+    setUser(null);
+  } catch (err) {
+    // nie udajemy wylogowania: ciasteczko i sesja nadal istnieją
+    showError(sessionError, messageOf(err));
+  }
+});
 
 createForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -114,8 +204,10 @@ createForm.addEventListener("submit", async (event) => {
   }
 
   createButton.disabled = true;
+  const owner = user;
   try {
     const link = await createLink(value);
+    if (user !== owner) return;
     history = addToHistory(history, {
       code: link.code,
       url: link.url,
@@ -128,7 +220,7 @@ createForm.addEventListener("submit", async (event) => {
     createResult.hidden = false;
     urlInput.value = "";
   } catch (err) {
-    showError(createError, messageOf(err));
+    if (user === owner) handleError(createError, err);
   } finally {
     createButton.disabled = false;
   }
@@ -137,7 +229,16 @@ createForm.addEventListener("submit", async (event) => {
 refreshAll.addEventListener("click", async () => {
   refreshAll.disabled = true;
   // allSettled: link, którego już nie ma w bazie (404), nie psuje odświeżania pozostałych
+  const owner = user;
   const results = await Promise.allSettled(history.map((item) => getStats(item.code)));
+  if (user !== owner) return;
+  const expired = results.find(
+    (r) => r.status === "rejected" && r.reason instanceof ApiError && r.reason.status === 401,
+  );
+  if (expired?.status === "rejected") {
+    handleError(statsError, expired.reason);
+    return;
+  }
   history = history.map((item, i): StoredLink => {
     const res = results[i];
     return res.status === "fulfilled" ? { ...item, clicks: res.value.clicks } : item;
@@ -156,13 +257,24 @@ statsForm.addEventListener("submit", async (event) => {
     return;
   }
 
+  const owner = user;
   try {
     const stats = await getStats(code);
+    if (user !== owner) return;
     statsResult.textContent = `${stats.code} → ${stats.url} (kliknięć: ${stats.clicks})`;
     statsResult.hidden = false;
   } catch (err) {
-    showError(statsError, messageOf(err));
+    if (user === owner) handleError(statsError, err);
   }
 });
 
-renderHistory();
+async function restoreSession(): Promise<void> {
+  try {
+    setUser(await getMe());
+  } catch (err) {
+    setUser(null);
+    if (!(err instanceof ApiError && err.status === 401)) showError(sessionError, messageOf(err));
+  }
+}
+
+void restoreSession();

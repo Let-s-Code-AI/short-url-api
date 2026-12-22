@@ -12,49 +12,76 @@
         <p class="muted">Wklej adres, a dostaniesz krótki link.</p>
       </header>
 
-      <form id="create-form" class="card" novalidate>
-        <label for="url-input">Adres do skrócenia</label>
+      <p id="session-error" class="error" role="alert" hidden></p>
+
+      <form id="auth-form" class="card" novalidate hidden>
+        <label for="email-input">E-mail</label>
+        <input id="email-input" name="email" type="email" autocomplete="username" required />
+        <label for="password-input">Hasło (co najmniej 8 znaków)</label>
+        <input
+          id="password-input"
+          name="password"
+          type="password"
+          autocomplete="current-password"
+          required
+        />
         <div class="row">
-          <input
-            id="url-input"
-            name="url"
-            type="url"
-            placeholder="https://example.com/bardzo/dlugi/adres"
-            autocomplete="off"
-            required
-          />
-          <button type="submit" id="create-button">Skróć</button>
+          <button type="submit" id="login-button">Zaloguj</button>
+          <button type="button" id="register-button" class="secondary">Załóż konto</button>
         </div>
-        <p id="create-error" class="error" role="alert" hidden></p>
-        <div id="create-result" class="result" hidden></div>
+        <p id="auth-error" class="error" role="alert" hidden></p>
       </form>
 
-      <section class="card">
+      <div id="app-view" hidden>
         <div class="section-head">
-          <h2>Ostatnie linki</h2>
-          <button type="button" id="refresh-all" class="secondary">Odśwież statystyki</button>
+          <span id="user-email" class="muted truncate"></span>
+          <button type="button" id="logout-button" class="secondary small">Wyloguj</button>
         </div>
-        <p id="history-empty" class="muted">Brak linków. Skróć pierwszy powyżej.</p>
-        <ul id="history" class="history"></ul>
-      </section>
 
-      <form id="stats-form" class="card" novalidate>
-        <label for="code-input">Statystyki dla kodu</label>
-        <div class="row">
-          <input
-            id="code-input"
-            name="code"
-            type="text"
-            placeholder="np. a1b2"
-            autocomplete="off"
-            spellcheck="false"
-            required
-          />
-          <button type="submit" class="secondary">Sprawdź</button>
-        </div>
-        <p id="stats-error" class="error" role="alert" hidden></p>
-        <p id="stats-result" class="result" hidden></p>
-      </form>
+        <form id="create-form" class="card" novalidate>
+          <label for="url-input">Adres do skrócenia</label>
+          <div class="row">
+            <input
+              id="url-input"
+              name="url"
+              type="url"
+              placeholder="https://example.com/bardzo/dlugi/adres"
+              autocomplete="off"
+              required
+            />
+            <button type="submit" id="create-button">Skróć</button>
+          </div>
+          <p id="create-error" class="error" role="alert" hidden></p>
+          <div id="create-result" class="result" hidden></div>
+        </form>
+
+        <section class="card">
+          <div class="section-head">
+            <h2>Ostatnie linki</h2>
+            <button type="button" id="refresh-all" class="secondary">Odśwież statystyki</button>
+          </div>
+          <p id="history-empty" class="muted">Brak linków. Skróć pierwszy powyżej.</p>
+          <ul id="history" class="history"></ul>
+        </section>
+
+        <form id="stats-form" class="card" novalidate>
+          <label for="code-input">Statystyki dla kodu</label>
+          <div class="row">
+            <input
+              id="code-input"
+              name="code"
+              type="text"
+              placeholder="np. a1b2"
+              autocomplete="off"
+              spellcheck="false"
+              required
+            />
+            <button type="submit" class="secondary">Sprawdź</button>
+          </div>
+          <p id="stats-error" class="error" role="alert" hidden></p>
+          <p id="stats-result" class="result" hidden></p>
+        </form>
+      </div>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
