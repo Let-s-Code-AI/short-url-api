@@ -117,3 +117,11 @@ def stats(code: str, db: sqlite3.Connection = Depends(get_db)) -> LinkStats:
     if row is None:
         raise HTTPException(status_code=404, detail="Nie ma takiego kodu")
     return LinkStats(**dict(row))
+
+
+@app.delete("/links/{code}", status_code=204)
+def delete_link(code: str, db: sqlite3.Connection = Depends(get_db)) -> None:
+    cursor = db.execute("DELETE FROM links WHERE code = ?", (code,))
+    db.commit()
+    if cursor.rowcount == 0:
+        raise HTTPException(status_code=404, detail="Nie ma takiego kodu")
