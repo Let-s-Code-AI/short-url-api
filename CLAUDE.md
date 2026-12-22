@@ -30,6 +30,17 @@ Małe API do skracania linków. Zależności zarządza `uv` (wersje są w `uv.lo
 
 Odpowiadaj po polsku, zwięźle.
 
+## Plan wielocommitowy
+
+Stosuj, gdy zadanie obejmuje więcej niż jedną logiczną zmianę (np. API i frontend, refaktor i nowa funkcja). Pojedyncza mała poprawka to jeden commit bez planu.
+
+1. Przed edycją pokaż ponumerowaną listę commitów. Dla każdego podaj: komunikat (Conventional Commits), pliki i sposób weryfikacji.
+2. Poczekaj na akceptację planu przez użytkownika.
+3. Jeden commit to jedna logiczna zmiana razem z jej testami. Po każdym commicie repo ma działać.
+4. Przed każdym commitem uruchom `uv run python check.py`, a dla zmian w `frontend/` także `npm test` i `npm run build`. Commituj dopiero, gdy przejdą.
+5. Dodawaj do indeksu tylko pliki z bieżącego kroku (bez `git add -A` i `git add .`).
+6. Jeśli plan trzeba zmienić (nowy, usunięty lub przestawiony commit), powiedz o tym i pokaż poprawioną listę.
+
 ## Komendy
 
 ```bash
