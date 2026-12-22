@@ -21,8 +21,9 @@
     "CLAUDE_CONFIG_DIR": "/home/vscode/.claude"
   },
 
-  "forwardPorts": [8000, 3000],
+  "forwardPorts": [5173, 8000, 3000],
   "portsAttributes": {
+    "5173": { "label": "Frontend" },
     "8000": { "label": "API" },
     "3000": { "label": "Grafana" }
   },

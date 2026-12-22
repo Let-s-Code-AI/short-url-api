@@ -57,6 +57,8 @@ cd frontend && npm test                          # testy frontendu (Vitest); `np
 - `frontend/`: osobna aplikacja Vite + TypeScript (bez frameworka, własny `package.json`). `src/api.ts` (klient API),
   `src/storage.ts` (historia w `localStorage`, bo API nie ma listy linków), `src/main.ts` (DOM). Dev serwer proxy'uje
   `/links` i `/r` do API (`vite.config.ts`), więc nie ma CORS. Dane użytkownika wstawiaj przez `textContent`, nigdy `innerHTML`.
+  W `docker compose` jest usługa `frontend` (dev serwer z `frontend/Dockerfile`, port 5173, proxy do `api:8000`);
+  montowany jest tylko `src/`, po innych zmianach trzeba przebudować obraz (`up -d --build frontend`).
   Hooki, `check.py` i CI nie obejmują frontendu (sprawdzaj ręcznie `npm test` i `npm run build`).
 
 ## Automatyzacja w `.claude/`

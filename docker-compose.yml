@@ -16,16 +16,16 @@ services:
 
   # dev serwer Vite; proxy /links i /r do api (vite.config.ts czyta API_PROXY_TARGET)
   frontend:
-    image: node:22-alpine
-    working_dir: /app
-    command: sh -c "npm ci && npm run dev -- --host 0.0.0.0 --port 5173"
+    build: ./frontend
+    image: short-url-frontend:dev
     environment:
       API_PROXY_TARGET: http://api:8000
     ports:
       - "127.0.0.1:${FRONTEND_PORT:-5173}:5173"
     volumes:
-      - ./frontend:/app
-      - frontend-node-modules:/app/node_modules
+      # tylko src: montowanie całego frontend/ wymagałoby node_modules wewnątrz katalogu hosta
+      # (tworzonego jako root); po zmianie innych plików: docker compose up -d --build frontend
+      - ./frontend/src:/app/src:ro
     depends_on:
       - api
     restart: unless-stopped
@@ -92,7 +92,6 @@ services:
 
 volumes:
   api-data:
-  frontend-node-modules:
   loki-data:
   alloy-data:
   grafana-data:

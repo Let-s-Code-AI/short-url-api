@@ -37,4 +37,11 @@ uv run python check.py   # ruff check + ruff format --check + pytest (pokrycie >
 docker compose up -d --build
 ```
 
-API: http://127.0.0.1:8000, Grafana: http://127.0.0.1:3000. Ustawienia przez zmienne `SHORT_URL_*` (zob. `config.py`).
+Frontend: http://localhost:5173, API: http://127.0.0.1:8000, Grafana: http://127.0.0.1:3000.
+
+Frontend w compose to dev serwer Vite (`frontend/Dockerfile`). Zmiany w `frontend/src` są widoczne od razu,
+po zmianie innych plików (np. `package.json`, `index.html`, `vite.config.ts`) uruchom
+`docker compose up -d --build frontend`. Port zmienisz przez `FRONTEND_PORT`. Gdy kontener działa,
+lokalny `npm run dev` nie dostanie portu 5173; zatrzymaj kontener przez `docker compose stop frontend`.
+
+Ustawienia przez zmienne `SHORT_URL_*` (zob. `config.py`).
