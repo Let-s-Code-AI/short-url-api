@@ -56,6 +56,27 @@ def test_gives_up_after_too_many_collisions(client, monkeypatch):
     assert client.post("/links", json={"url": "https://example.com/2"}).status_code == 503
 
 
+def test_delete_link(client):
+    code = client.post("/links", json={"url": "https://example.com"}).json()["code"]
+
+    r = client.delete(f"/links/{code}")
+    assert r.status_code == 204
+    assert r.content == b""
+    assert client.get(f"/r/{code}", follow_redirects=False).status_code == 404
+    assert client.get(f"/links/{code}/stats").status_code == 404
+    assert client.delete(f"/links/{code}").status_code == 404
+
+
+def test_delete_keeps_other_links(client, monkeypatch):
+    codes = iter(["aaaa", "bbbb"])
+    monkeypatch.setattr(main, "generate_code", lambda length: next(codes))
+    client.post("/links", json={"url": "https://example.com/1"})
+    client.post("/links", json={"url": "https://example.com/2"})
+
+    assert client.delete("/links/aaaa").status_code == 204
+    assert client.get("/links/bbbb/stats").status_code == 200
+
+
 def test_ready(client):
     r = client.get("/ready")
     assert r.status_code == 200
