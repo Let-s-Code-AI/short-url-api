@@ -1,7 +1,7 @@
 ---
 name: api-review
 description: Uruchamia kontrole jakości API (ruff, pytest z pokryciem) i oddaje je razem z git diff do recenzji subagentowi api-reviewer.
-disable-model-invocation: true
+disable-model-invocation: false
 allowed-tools: Bash(uv run python check.py) Bash(git diff *)
 ---
 

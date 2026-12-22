@@ -59,13 +59,26 @@ cd frontend && npm test                          # testy frontendu (Vitest); `np
   `/links` i `/r` do API (`vite.config.ts`), więc nie ma CORS. Dane użytkownika wstawiaj przez `textContent`, nigdy `innerHTML`.
   Hooki, `check.py` i CI nie obejmują frontendu (sprawdzaj ręcznie `npm test` i `npm run build`).
 
+## Docker
+
+- `Dockerfile`: dwuetapowy build na `python:3.13-slim`. Etap `build` instaluje tylko zależności produkcyjne (`uv sync --locked --no-dev`, wg `uv.lock`), a obraz końcowy kopiuje `.venv` i `main.py`, `config.py`, `db.py`. Nie kopiuj tu `tests/`, `frontend/` ani `.env`.
+- Proces działa jako nieuprzywilejowany użytkownik `app` (uid 10001). Baza jest pod `SHORT_URL_DB_PATH=/data/links.db`, katalog `/data` należy do `app`.
+- `HEALTHCHECK` odpytuje `GET /ready` (200/503). Od tego zależy `depends_on: condition: service_healthy` w compose.
+- `docker-compose.yml` (projekt `short-url`) uruchamia: `api` (port `127.0.0.1:8000`), `loki`, `alloy` (zbiera logi kontenerów), `grafana` (`127.0.0.1:3000`, dashboard z `duration_ms=`) i jednorazowy `smoke` (`monitoring/smoke.sh`: sprawdza API i wpis w Loki, kończy się kodem 0).
+- Porty, długość kodu i kod przekierowania nadpisuje się zmiennymi w shellu lub w `.env` compose: `API_PORT`, `GRAFANA_PORT`, `SHORT_URL_CODE_LENGTH`, `SHORT_URL_REDIRECT_STATUS`, `GRAFANA_ADMIN_PASSWORD`. Nie wpisuj w `.env` żadnych sekretów poza tymi.
+- Uruchomienie: `docker compose up -d --build`. Stan i wynik smoke: `docker compose ps -a` oraz `docker compose logs smoke`. Zatrzymanie: `docker compose down` (dane w wolumenach zostają; `-v` je usuwa, pytaj przed tym).
+- Stos Docker uruchamia użytkownik, nie agent. Nie uruchamiaj `docker compose up` bez zgody.
+- Mount `/var/run/docker.sock` w `alloy` (tylko do odczytu) daje dostęp do API Dockera. To ustawienie dotyczy wyłącznie dev, nie kopiuj go do produkcji.
+- Kontenery z innych projektów mogą zajmować te same porty (np. 8000). Przed `up` sprawdź `docker ps`, nie zatrzymuj cudzych kontenerów bez pytania.
+
 ## Automatyzacja w `.claude/`
 
 - `settings.json`: allowlista komend `uv sync`, `uv run pytest|ruff|python check.py`. `uv add/remove/lock` i `uvicorn` wymagają zgody (`ask`).
   Zablokowane są `pip install`, `uv pip` i odczyt `.env`.
 - Hooki: `guard-api.sh` (PreToolUse) blokuje `pip install`/`uv pip` oraz odczyt `.env` przez powłokę. Dopasowuje tekst
   całego polecenia, więc daje fałszywe alarmy, gdy takie słowa są w treści heredoca. `py-check.sh` (PostToolUse) robi
-  `ruff format` + `ruff check` po edycji `.py` (wymaga `jq` i `uv`).
+  `ruff format` + `ruff check` po edycji `.py` (wymaga `jq` i `uv`). `pytest-check.sh` (PostToolUse) po edycji `.py` w `tests/`
+  uruchamia `uv run pytest <plik> --no-cov` (dla `conftest.py` całe `tests/`) i przy błędzie zwraca wynik przez `additionalContext`.
 - `/api-review` uruchamia `check.py`, bierze `git diff` i przekazuje oba subagentowi `api-reviewer` (tylko odczyt).
 - CI: `.github/workflows/ci.yaml` uruchamia `check.py` przy PR-ach i pushach do `main`.
 - Wersja dla Copilota jest w `.github/` (instrukcje, hooki, agent, skill). Przy zmianie zasad aktualizuj ją razem z tym plikiem
