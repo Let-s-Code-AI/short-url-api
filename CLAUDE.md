@@ -72,6 +72,8 @@ cd frontend && npm test                          # testy frontendu (Vitest); `np
 - `guard-git.sh` (PreToolUse, Bash) blokuje `git push --force` (także `-f`, `--force-with-lease`) i `git reset --hard`.
   Dopasowuje samo polecenie, bez treści w cudzysłowach, więc tekst o force push w `echo` czy wiadomości commita go nie wyzwala.
 - `/api-review` uruchamia `check.py`, bierze `git diff` i przekazuje oba subagentowi `api-reviewer` (tylko odczyt).
+- Agenci tylko do odczytu: `endpoint-planner` (plan zmian w endpointach) i `docker-docs` (odpowiedzi o Dockerze z
+  docs.docker.com przez Playwright MCP). Dla `docker-docs` hook `guard-docker-docs.sh` blokuje inne adresy i zapis do plików.
 - CI: `.github/workflows/ci.yaml` uruchamia `check.py` przy PR-ach i pushach do `main`.
 - Wersja dla Copilota jest w `.github/` (instrukcje, hooki, agent, skill). Przy zmianie zasad aktualizuj ją razem z tym plikiem
   i z `.claude/agents/api-reviewer.md`.
