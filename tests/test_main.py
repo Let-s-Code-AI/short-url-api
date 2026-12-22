@@ -35,6 +35,50 @@ def test_click_counter(client):
     assert client.get(f"/links/{code}/stats").json()["clicks"] == 2
 
 
+def _create(client, url="https://example.com"):
+    return client.post("/links", json={"url": url}).json()["code"]
+
+
+def test_delete_existing_link_returns_204_without_body(client):
+    code = _create(client)
+    r = client.delete(f"/links/{code}")
+    assert r.status_code == 204
+    assert r.content == b""
+
+
+def test_redirect_after_delete_returns_404(client):
+    code = _create(client)
+    client.delete(f"/links/{code}")
+    assert client.get(f"/r/{code}", follow_redirects=False).status_code == 404
+
+
+def test_stats_after_delete_returns_404(client):
+    code = _create(client)
+    client.delete(f"/links/{code}")
+    assert client.get(f"/links/{code}/stats").status_code == 404
+
+
+def test_delete_unknown_code_returns_404(client):
+    r = client.delete("/links/nope")
+    assert r.status_code == 404
+    assert r.json() == {"detail": "Nie ma takiego kodu"}
+
+
+def test_delete_same_code_twice_returns_404_second_time(client):
+    code = _create(client)
+    assert client.delete(f"/links/{code}").status_code == 204
+    r = client.delete(f"/links/{code}")
+    assert r.status_code == 404
+    assert r.json() == {"detail": "Nie ma takiego kodu"}
+
+
+def test_delete_leaves_other_links_untouched(client):
+    code = _create(client, "https://example.com/1")
+    other = _create(client, "https://example.com/2")
+    client.delete(f"/links/{code}")
+    assert client.get(f"/links/{other}/stats").status_code == 200
+
+
 def test_link_is_persisted_in_sqlite(client, db_path):
     code = client.post("/links", json={"url": "https://example.com/"}).json()["code"]
     with closing(sqlite3.connect(db_path)) as conn:
