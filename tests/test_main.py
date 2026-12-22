@@ -67,6 +67,10 @@ def test_delete_link(client):
     assert client.delete(f"/links/{code}").status_code == 404
 
 
+def test_delete_unknown_code_returns_404(client):
+    assert client.delete("/links/nope").status_code == 404
+
+
 def test_delete_keeps_other_links(client, monkeypatch):
     codes = iter(["aaaa", "bbbb"])
     monkeypatch.setattr(main, "generate_code", lambda length: next(codes))
