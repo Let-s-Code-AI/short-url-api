@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiError, absoluteShortUrl, createLink, getStats } from "./api";
-import { MAX_ITEMS, type StoredLink, addToHistory, loadHistory, saveHistory } from "./storage";
+import {
+  MAX_ITEMS,
+  type StoredLink,
+  addToHistory,
+  applyClicks,
+  loadHistory,
+  saveHistory,
+} from "./storage";
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -132,5 +139,34 @@ describe("storage", () => {
 
     expect(items).toHaveLength(MAX_ITEMS);
     expect(items[0].code).toBe(`c${MAX_ITEMS + 4}`);
+  });
+});
+
+describe("applyClicks", () => {
+  const link = (code: string, clicks: number): StoredLink => ({
+    code,
+    url: `https://example.com/${code}`,
+    shortUrl: `/r/${code}`,
+    clicks,
+  });
+
+  it("dopasowuje kliknięcia po kodzie, gdy lista zmieniła się w trakcie odświeżania", () => {
+    const items = [link("nowy", 0), link("aaa", 1), link("bbb", 2)];
+    const result = applyClicks(
+      items,
+      new Map([
+        ["aaa", 5],
+        ["bbb", 7],
+      ]),
+    );
+    expect(result.map((i) => [i.code, i.clicks])).toEqual([
+      ["nowy", 0],
+      ["aaa", 5],
+      ["bbb", 7],
+    ]);
+  });
+
+  it("zostawia starą wartość, gdy statystyk nie udało się pobrać", () => {
+    expect(applyClicks([link("aaa", 3)], new Map())).toEqual([link("aaa", 3)]);
   });
 });
