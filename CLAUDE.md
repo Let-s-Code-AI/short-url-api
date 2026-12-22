@@ -13,6 +13,8 @@ Małe API do skracania linków. Zależności zarządza `uv` (wersje są w `uv.lo
 - Połączenie z bazą dostajesz przez zależność `get_db` (jedno na żądanie, zamykane po nim). Nie otwieraj własnych połączeń w endpointach.
 - Kody generuj przez `secrets` (nie `random`), małe litery i cyfry. Kolizje klucza: ponawiaj do `MAX_CODE_ATTEMPTS`, potem HTTP 503.
 - Przekierowanie zwiększa `clicks` atomowo (`UPDATE ... RETURNING`). Nieznany kod to 404. Zachowaj `redirect_status` z ustawień.
+- Hasła tylko jako hash `scrypt` z solą, token sesji z `secrets`, w bazie wyłącznie jego hash. Hasła i tokeny nie trafiają do logów ani odpowiedzi (także 422 z `/auth/*`).
+- Endpointy chronione biorą `Depends(get_current_user)`, a zapytania o cudze zasoby filtrują po `owner_id` i zwracają 404.
 - Ustawienia tylko przez `config.Settings` (prefiks `SHORT_URL_`, opcjonalnie `.env`). Nie czytaj `os.environ` w kodzie aplikacji.
 - `get_settings()` jest cache'owane. Test zmieniający zmienne środowiskowe musi wyczyścić cache (`get_settings.cache_clear()`), tak jak fixture `db_path`.
 - Nowy kod ma testy. Pokrycie gałęzi musi zostać na poziomie ≥ 90% (wymusza to pytest). Nie obniżaj progu, żeby coś „przeszło”.
@@ -56,27 +58,32 @@ cd frontend && npm test                          # testy frontendu (Vitest); `np
 ## Architektura
 
 - Płaski układ, bez pakietu (`package = false`, `pythonpath = ["."]`): `main.py` (aplikacja i endpointy),
-  `config.py` (`Settings`, `get_settings`), `db.py` (`connect`, `init_db`, zależność `get_db`, `SCHEMA`), `check.py` (kontrole jakości).
-- Endpointy: `POST /links` (201, zwraca `code` i `short_url` = `/r/{code}`), `GET /r/{code}` (przekierowanie, licznik),
-  `GET /links/{code}/stats`, `DELETE /links/{code}` (204 bez treści, 404 gdy nie ma kodu), `GET /ready` (readiness probe: 200 albo 503, gdy baza nie działa).
+  `auth.py` (router `/auth/*`, hasła, sesje, zależność `get_current_user`), `config.py` (`Settings`, `get_settings`), `db.py` (`connect`, `init_db`, zależność `get_db`, `SCHEMA`), `check.py` (kontrole jakości).
+- Konta: `POST /auth/register` (201, 409, 422), `POST /auth/login` (200, 401, 429, ustawia cookie `session`),
+  `POST /auth/logout` (204), `GET /auth/me` (200, 401).
+- Endpointy: `POST /links` (wymaga sesji; 201, zwraca `code` i `short_url` = `/r/{code}`), `GET /r/{code}` (przekierowanie, licznik),
+  `GET /links/{code}/stats`, `DELETE /links/{code}` (oba tylko dla właściciela: bez sesji 401, cudzy lub nieznany kod 404; DELETE daje 204 bez treści), `GET /ready` (readiness probe: 200 albo 503, gdy baza nie działa).
   Middleware `log_duration` loguje czas każdego żądania (poza `/ready`); z `duration_ms=` korzysta dashboard Grafany.
-- Tabela `links(code PK, url, clicks, created_at)` powstaje w `lifespan` przez `init_db`. Brak migracji. Zmiana schematu
-  wymaga świadomej decyzji, bo `CREATE TABLE IF NOT EXISTS` nie zmieni istniejącej bazy.
-- Testy w `tests/`: `conftest.py` (fixtures `db_path` i `client` na tymczasowej bazie), `test_main.py`, `test_config.py`.
+- Tabele `users`, `sessions`, `login_attempts` i `links(code PK, url, clicks, created_at, owner_id)` powstają w `lifespan`
+  przez `init_db`. Nie ma narzędzia do migracji: `owner_id` do starej bazy dodaje `ALTER TABLE` w `init_db`, a stare linki
+  (`owner_id` = NULL) tylko przekierowują. Zmiana schematu wymaga świadomej decyzji, bo `CREATE TABLE IF NOT EXISTS`
+  nie zmieni istniejącej bazy.
+- Testy w `tests/`: `conftest.py` (fixtures `db_path`, `anon_client`, zalogowany `client` i drugi użytkownik `other_client`,
+  na tymczasowej bazie, `base_url` https ze względu na cookie `Secure`), `test_main.py`, `test_auth.py`, `test_config.py`.
   `TestClient` musi działać w `with`, bo wtedy startuje `lifespan` i powstaje tabela.
 
 - `frontend/`: osobna aplikacja Vite + TypeScript (bez frameworka, własny `package.json`). `src/api.ts` (klient API),
-  `src/storage.ts` (historia w `localStorage`, bo API nie ma listy linków), `src/main.ts` (DOM). Dev serwer proxy'uje
-  `/links` i `/r` do API (`vite.config.ts`), więc nie ma CORS. Dane użytkownika wstawiaj przez `textContent`, nigdy `innerHTML`.
+  `src/storage.ts` (historia w `localStorage`, osobna dla użytkownika, bo API nie ma listy linków), `src/main.ts` (DOM). Dev serwer proxy'uje
+  `/auth`, `/links` i `/r` do API (`vite.config.ts`), więc nie ma CORS. Dane użytkownika wstawiaj przez `textContent`, nigdy `innerHTML`.
   Hooki, `check.py` i CI nie obejmują frontendu (sprawdzaj ręcznie `npm test` i `npm run build`).
 
 ## Docker
 
-- `Dockerfile`: dwuetapowy build na `python:3.13-slim`. Etap `build` instaluje tylko zależności produkcyjne (`uv sync --locked --no-dev`, wg `uv.lock`), a obraz końcowy kopiuje `.venv` i `main.py`, `config.py`, `db.py`. Nie kopiuj tu `tests/`, `frontend/` ani `.env`.
+- `Dockerfile`: dwuetapowy build na `python:3.13-slim`. Etap `build` instaluje tylko zależności produkcyjne (`uv sync --locked --no-dev`, wg `uv.lock`), a obraz końcowy kopiuje `.venv` i `main.py`, `config.py`, `db.py`, `auth.py` (nowy moduł trzeba tu dopisać). Nie kopiuj tu `tests/`, `frontend/` ani `.env`.
 - Proces działa jako nieuprzywilejowany użytkownik `app` (uid 10001). Baza jest pod `SHORT_URL_DB_PATH=/data/links.db`, katalog `/data` należy do `app`.
 - `HEALTHCHECK` odpytuje `GET /ready` (200/503). Od tego zależy `depends_on: condition: service_healthy` w compose.
 - `docker-compose.yml` (projekt `short-url`) uruchamia: `api` (port `127.0.0.1:8000`), `loki`, `alloy` (zbiera logi kontenerów), `grafana` (`127.0.0.1:3000`, dashboard z `duration_ms=`) i jednorazowy `smoke` (`monitoring/smoke.sh`: sprawdza API i wpis w Loki, kończy się kodem 0).
-- Porty, długość kodu i kod przekierowania nadpisuje się zmiennymi w shellu lub w `.env` compose: `API_PORT`, `GRAFANA_PORT`, `SHORT_URL_CODE_LENGTH`, `SHORT_URL_REDIRECT_STATUS`, `GRAFANA_ADMIN_PASSWORD`. Nie wpisuj w `.env` żadnych sekretów poza tymi.
+- Porty, długość kodu i kod przekierowania nadpisuje się zmiennymi w shellu lub w `.env` compose: `API_PORT`, `GRAFANA_PORT`, `SHORT_URL_CODE_LENGTH`, `SHORT_URL_REDIRECT_STATUS`, `SHORT_URL_COOKIE_SECURE` (w compose domyślnie `false`, bo dev działa po HTTP), `GRAFANA_ADMIN_PASSWORD`. Nie wpisuj w `.env` żadnych sekretów poza tymi.
 - Uruchomienie: `docker compose up -d --build`. Stan i wynik smoke: `docker compose ps -a` oraz `docker compose logs smoke`. Zatrzymanie: `docker compose down` (dane w wolumenach zostają; `-v` je usuwa, pytaj przed tym).
 - Stos Docker uruchamia użytkownik, nie agent. Nie uruchamiaj `docker compose up` bez zgody.
 - Mount `/var/run/docker.sock` w `alloy` (tylko do odczytu) daje dostęp do API Dockera. To ustawienie dotyczy wyłącznie dev, nie kopiuj go do produkcji.

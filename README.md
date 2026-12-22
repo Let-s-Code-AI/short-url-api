@@ -9,10 +9,21 @@ uv sync
 uv run uvicorn main:app --reload
 ```
 
+## Konta i sesje
+
+Skracanie, statystyki i usuwanie linków wymagają konta (`/auth/register`, `/auth/login`), a linkiem zarządza
+tylko właściciel. Przekierowanie `/r/{code}` jest publiczne. Sesja jest w cookie `HttpOnly`.
+
+Cookie ma domyślnie flagę `Secure`. Przy pracy po lokalnym HTTP ustaw `SHORT_URL_COOKIE_SECURE=false`, jeśli
+przeglądarka albo klient (np. Safari, skrypty) go nie odsyła. `docker compose` robi to domyślnie.
+Inne ustawienia: `SHORT_URL_SESSION_TTL_SECONDS`, `SHORT_URL_LOGIN_MAX_ATTEMPTS`, `SHORT_URL_LOGIN_WINDOW_SECONDS`.
+
+Linki utworzone przed wprowadzeniem kont nadal przekierowują, ale nie da się nimi zarządzać przez API.
+
 ## Frontend (Vite)
 
 Prosty interfejs w `frontend/` (TypeScript, bez frameworka): skracanie linków, kopiowanie, ostatnie linki
-(zapisywane w `localStorage`) i statystyki kliknięć. Dev serwer przekazuje `/links` i `/r` do API
+(zapisywane w `localStorage`) i statystyki kliknięć. Dev serwer przekazuje `/auth`, `/links` i `/r` do API
 (domyślnie `http://127.0.0.1:8000`, zmienisz to przez `API_PROXY_TARGET`), więc CORS nie jest potrzebny.
 
 ```bash
@@ -23,7 +34,7 @@ npm run build                         # typecheck + build do frontend/dist
 ```
 
 Zbudowany `frontend/dist` to statyczne pliki. Na produkcji serwuj je razem z API pod jednym originem
-(reverse proxy przekazujący `/links` i `/r` do API), bo frontend używa ścieżek względnych.
+(reverse proxy przekazujący `/auth`, `/links` i `/r` do API), bo frontend używa ścieżek względnych.
 
 ## Testy i lint
 

@@ -13,6 +13,11 @@ class Settings(BaseSettings):
     db_path: Path = Path("links.db")
     code_length: int = Field(default=4, ge=3, le=32)
     redirect_status: int = Field(default=307, ge=300, le=399)
+    session_ttl_seconds: int = Field(default=7 * 24 * 3600, ge=60)
+    # False tylko dla lokalnego HTTP, bo przeglądarka nie odeśle wtedy ciasteczka Secure
+    cookie_secure: bool = True
+    login_max_attempts: int = Field(default=5, ge=1)
+    login_window_seconds: int = Field(default=900, ge=1)
 
 
 @lru_cache

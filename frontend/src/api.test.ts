@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, absoluteShortUrl, createLink, getStats } from "./api";
+import {
+  ApiError,
+  absoluteShortUrl,
+  createLink,
+  getStats,
+  login,
+  logout,
+  register,
+} from "./api";
 import { MAX_ITEMS, type StoredLink, addToHistory, loadHistory, saveHistory } from "./storage";
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -105,19 +113,51 @@ describe("api", () => {
   });
 });
 
+describe("auth", () => {
+  it.each([
+    ["/auth/register", register],
+    ["/auth/login", login],
+  ])("%s wysyła e-mail i hasło", async (path, call) => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse({ id: 1, email: "a@example.com" }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await call("a@example.com", "tajne-haslo");
+
+    expect(fetchMock.mock.calls[0][0]).toBe(path);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      email: "a@example.com",
+      password: "tajne-haslo",
+    });
+  });
+
+  it("logout obsługuje 204 bez treści", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+
+    await expect(logout()).resolves.toBeUndefined();
+  });
+
+  it("przy 422 nie mówi o adresie URL", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse({ detail: [] }, 422)));
+
+    await expect(register("x", "y")).rejects.toMatchObject({
+      message: expect.stringContaining("e-mail"),
+    });
+  });
+});
+
 describe("storage", () => {
   it("zapisuje i odczytuje historię", () => {
     const storage = memoryStorage();
-    saveHistory([link("aaaa")], storage);
+    saveHistory(1, [link("aaaa")], storage);
 
-    expect(loadHistory(storage)).toEqual([link("aaaa")]);
+    expect(loadHistory(1, storage)).toEqual([link("aaaa")]);
+    expect(loadHistory(2, storage)).toEqual([]);
   });
 
   it("ignoruje uszkodzony JSON i wpisy o złym kształcie", () => {
-    expect(loadHistory(memoryStorage({ "short-url:history": "{nie json" }))).toEqual([]);
-    expect(
-      loadHistory(memoryStorage({ "short-url:history": JSON.stringify([link("aaaa"), { code: 1 }]) })),
-    ).toEqual([link("aaaa")]);
+    expect(loadHistory(1, memoryStorage({ "short-url:history:1": "{nie json" }))).toEqual([]);
+    const raw = JSON.stringify([link("aaaa"), { code: 1 }]);
+    expect(loadHistory(1, memoryStorage({ "short-url:history:1": raw }))).toEqual([link("aaaa")]);
   });
 
   it("addToHistory stawia nowy na górze i usuwa duplikat kodu", () => {

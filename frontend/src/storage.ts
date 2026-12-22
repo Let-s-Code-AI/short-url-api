@@ -1,4 +1,5 @@
-// API nie ma endpointu z listą linków, więc ostatnio skrócone trzymamy w przeglądarce.
+// API nie ma endpointu z listą linków, więc ostatnio skrócone trzymamy w przeglądarce,
+// osobno dla każdego użytkownika.
 
 export interface StoredLink {
   code: string;
@@ -21,9 +22,9 @@ function isStoredLink(value: unknown): value is StoredLink {
   );
 }
 
-export function loadHistory(storage: Storage = localStorage): StoredLink[] {
+export function loadHistory(userId: number, storage: Storage = localStorage): StoredLink[] {
   try {
-    const raw = storage.getItem(KEY);
+    const raw = storage.getItem(`${KEY}:${userId}`);
     const parsed: unknown = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? parsed.filter(isStoredLink) : [];
   } catch {
@@ -31,9 +32,13 @@ export function loadHistory(storage: Storage = localStorage): StoredLink[] {
   }
 }
 
-export function saveHistory(items: StoredLink[], storage: Storage = localStorage): void {
+export function saveHistory(
+  userId: number,
+  items: StoredLink[],
+  storage: Storage = localStorage,
+): void {
   try {
-    storage.setItem(KEY, JSON.stringify(items.slice(0, MAX_ITEMS)));
+    storage.setItem(`${KEY}:${userId}`, JSON.stringify(items.slice(0, MAX_ITEMS)));
   } catch {
     // brak miejsca albo tryb prywatny: historia po prostu nie przetrwa przeładowania
   }
