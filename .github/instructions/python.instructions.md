@@ -11,6 +11,8 @@ applyTo: '**/*.py'
 - Połączenie z bazą dostajesz przez `Depends(get_db)` (jedno na żądanie, zamykane po nim). Nie otwieraj własnych połączeń w endpointach.
 - Kody generuj przez `secrets` (nie `random`), małe litery i cyfry. Kolizje klucza ponawiaj do `MAX_CODE_ATTEMPTS`, potem HTTP 503.
 - Przekierowanie zwiększa `clicks` atomowo (`UPDATE ... RETURNING`). Nieznany kod to 404. Zachowaj `redirect_status` z ustawień.
+- Hasła tylko jako hash `scrypt` z solą, token sesji z `secrets`, w bazie wyłącznie jego hash. Hasła i tokeny nie trafiają do logów ani odpowiedzi (także 422 z `/auth/*`).
+- Endpointy chronione biorą `Depends(get_current_user)`, a zapytania o cudze zasoby filtrują po `owner_id` i zwracają 404.
 - Ustawienia tylko przez `config.Settings` (prefiks `SHORT_URL_`). Nie czytaj `os.environ` w kodzie aplikacji.
 - `get_settings()` jest cache'owane. Test zmieniający zmienne środowiskowe musi wywołać `get_settings.cache_clear()` (patrz fixture `db_path`).
 - `TestClient` używaj w `with`, bo wtedy startuje `lifespan` i powstaje tabela.

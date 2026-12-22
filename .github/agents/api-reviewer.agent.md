@@ -17,6 +17,9 @@ Sprawdź po kolei:
    - SQL parametryzowany (`?`), bez f-stringów i konkatenacji z danymi z żądania.
    - Kody z `secrets`, nie z `random`. URL-e walidowane przez `HttpUrl`.
    - Brak sekretów, ścieżek do baz i plików `.env` w kodzie lub w diffie. Brak commitowanych `*.db`.
+   - Hasła tylko jako hash `scrypt` z solą, w bazie tylko hash tokenu sesji; nic z tego w logach ani odpowiedziach.
+   - Chronione endpointy używają `Depends(get_current_user)` i filtrują po `owner_id` (cudzy link to 404).
+   - Cookie sesji: `HttpOnly`, `SameSite=Lax`, `Secure` z ustawień. Limit prób logowania (429) odporny na równoległe żądania.
    - Przekierowanie tylko na zapisany, zwalidowany URL (ryzyko open redirect przy nowych endpointach).
 3. **Konwencje**
    - Połączenie z bazą tylko przez `Depends(get_db)`, ustawienia tylko przez `Depends(get_settings)` albo `get_settings()`.

@@ -39,18 +39,23 @@ cd frontend && npm test                          # testy frontendu (Vitest); `np
 ## Architektura
 
 - Płaski układ, bez pakietu (`package = false`, `pythonpath = ["."]`): `main.py` (aplikacja i endpointy),
-  `config.py` (`Settings`, `get_settings`), `db.py` (`connect`, `init_db`, zależność `get_db`, `SCHEMA`), `check.py` (kontrole jakości).
-- Endpointy: `POST /links` (201, zwraca `code` i `short_url` = `/r/{code}`), `GET /r/{code}` (przekierowanie, licznik),
-  `GET /links/{code}/stats`, `DELETE /links/{code}` (204 bez treści, 404 gdy nie ma kodu), `GET /ready` (readiness probe: 200 albo 503, gdy baza nie działa).
+  `auth.py` (router `/auth/*`, hasła, sesje, zależność `get_current_user`), `config.py` (`Settings`, `get_settings`), `db.py` (`connect`, `init_db`, zależność `get_db`, `SCHEMA`), `check.py` (kontrole jakości).
+- Konta: `POST /auth/register` (201, 409, 422), `POST /auth/login` (200, 401, 429, ustawia cookie `session`),
+  `POST /auth/logout` (204), `GET /auth/me` (200, 401).
+- Endpointy: `POST /links` (wymaga sesji; 201, zwraca `code` i `short_url` = `/r/{code}`), `GET /r/{code}` (przekierowanie, licznik),
+  `GET /links/{code}/stats`, `DELETE /links/{code}` (oba tylko dla właściciela: bez sesji 401, cudzy lub nieznany kod 404; DELETE daje 204 bez treści), `GET /ready` (readiness probe: 200 albo 503, gdy baza nie działa).
   Middleware `log_duration` loguje czas każdego żądania (poza `/ready`); z `duration_ms=` korzysta dashboard Grafany.
-- Tabela `links(code PK, url, clicks, created_at)` powstaje w `lifespan` przez `init_db`. Brak migracji. Zmiana schematu
-  wymaga świadomej decyzji, bo `CREATE TABLE IF NOT EXISTS` nie zmieni istniejącej bazy.
-- Testy w `tests/`: `conftest.py` (fixtures `db_path` i `client` na tymczasowej bazie), `test_main.py`, `test_config.py`.
+- Tabele `users`, `sessions`, `login_attempts` i `links(code PK, url, clicks, created_at, owner_id)` powstają w `lifespan`
+  przez `init_db`. Nie ma narzędzia do migracji: `owner_id` do starej bazy dodaje `ALTER TABLE` w `init_db`, a stare linki
+  (`owner_id` = NULL) tylko przekierowują. Zmiana schematu wymaga świadomej decyzji, bo `CREATE TABLE IF NOT EXISTS`
+  nie zmieni istniejącej bazy.
+- Testy w `tests/`: `conftest.py` (fixtures `db_path`, `anon_client`, zalogowany `client` i drugi użytkownik `other_client`,
+  na tymczasowej bazie, `base_url` https ze względu na cookie `Secure`), `test_main.py`, `test_auth.py`, `test_config.py`.
   `TestClient` musi działać w `with`, bo wtedy startuje `lifespan` i powstaje tabela.
 
 - `frontend/`: osobna aplikacja Vite + TypeScript (bez frameworka, własny `package.json`). `src/api.ts` (klient API),
-  `src/storage.ts` (historia w `localStorage`, bo API nie ma listy linków), `src/main.ts` (DOM). Dev serwer proxy'uje
-  `/links` i `/r` do API (`vite.config.ts`), więc nie ma CORS. Dane użytkownika wstawiaj przez `textContent`, nigdy `innerHTML`.
+  `src/storage.ts` (historia w `localStorage`, osobna dla użytkownika, bo API nie ma listy linków), `src/main.ts` (DOM). Dev serwer proxy'uje
+  `/auth`, `/links` i `/r` do API (`vite.config.ts`), więc nie ma CORS. Dane użytkownika wstawiaj przez `textContent`, nigdy `innerHTML`.
   Hooki, `check.py` i CI nie obejmują frontendu (sprawdzaj ręcznie `npm test` i `npm run build`).
 
 ## Automatyzacja w `.github/`
